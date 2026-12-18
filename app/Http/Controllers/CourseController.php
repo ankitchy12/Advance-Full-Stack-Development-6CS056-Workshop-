@@ -24,6 +24,35 @@ class CourseController extends Controller
         ]);
     }
 
+    public function search(Request $request)
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $search = trim($validated['search'] ?? '');
+        $user = $request->user();
+
+        $query = $user->role === 'admin'
+            ? Course::query()
+            : $user->courses();
+
+        if ($search !== '') {
+            $query->where('name', 'like', '%'.$search.'%');
+        }
+
+        return response()->json(
+            $query->latest()->get([
+                'id',
+                'name',
+                'duration',
+                'fee',
+                'difficulty',
+                'is_active',
+            ])
+        );
+    }
+
     public function create()
     {
         return view('course.create');
@@ -33,7 +62,7 @@ class CourseController extends Controller
     {
         // Create via the relationship so user_id is automatically set
         $course = $request->user()->courses()->create($request->validated());
-        
+
         return redirect()
             ->route('courses.index')
             ->with('success', "Course {$course->name} created successfully!");
@@ -58,7 +87,7 @@ class CourseController extends Controller
         Gate::authorize('manage-course', $course);
 
         $course->update($request->validated());
-        
+
         return redirect()
             ->route('courses.show', $course)
             ->with('success', 'Course updated successfully!');
@@ -69,7 +98,7 @@ class CourseController extends Controller
         Gate::authorize('manage-course', $course);
 
         $course->delete();
-        
+
         return redirect()
             ->route('courses.index')
             ->with('success', 'Course deleted successfully!');

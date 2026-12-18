@@ -122,3 +122,51 @@ test('assigns the authenticated user as the course owner', function () {
         'user_id' => $user->id,
     ]);
 });
+
+test('normal users can search only their own courses', function () {
+    $owner = User::factory()->create();
+    $otherUser = User::factory()->create();
+
+    $owner->courses()->create([
+        'name' => 'Laravel Search Course',
+        'description' => null,
+        'duration' => 6,
+        'fee' => 100,
+        'difficulty' => 'Easy',
+        'is_active' => true,
+    ]);
+    $otherUser->courses()->create([
+        'name' => 'Laravel Private Course',
+        'description' => null,
+        'duration' => 6,
+        'fee' => 100,
+        'difficulty' => 'Easy',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($owner)
+        ->getJson(route('courses.search', ['search' => 'Laravel']))
+        ->assertOk()
+        ->assertJsonCount(1)
+        ->assertJsonFragment(['name' => 'Laravel Search Course'])
+        ->assertJsonMissing(['name' => 'Laravel Private Course']);
+});
+
+test('admins can search courses owned by every user', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $owner = User::factory()->create();
+
+    $owner->courses()->create([
+        'name' => 'Laravel Admin Course',
+        'description' => null,
+        'duration' => 6,
+        'fee' => 100,
+        'difficulty' => 'Easy',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->getJson(route('courses.search', ['search' => 'Laravel']))
+        ->assertOk()
+        ->assertJsonFragment(['name' => 'Laravel Admin Course']);
+});
